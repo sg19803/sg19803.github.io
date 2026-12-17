@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Сценарий</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;connect-src https://api.github.com;manifest-src 'self';base-uri 'none';form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Сценарий">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#121214">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css?v=1"></head><body>
+<header id="hd" hidden><div class="bar"><button id="back" aria-label="К списку сценариев">‹ <span>Сценарии</span></button><input id="title" aria-label="Название" maxlength="120" autocomplete="off"><nav id="tabs" role="group" aria-label="Этапы"><button data-v="write">Сценарий</button><button data-v="board">Раскадровка</button><button data-v="play">Просмотр</button></nav><button id="opt" aria-label="Настройки сценария">Настройки</button><button class="sync" data-sync></button></div>
+<svg id="cv" role="group" aria-label="Кривая архисюжета, одиннадцать шагов"></svg><p id="now" aria-live="polite"></p></header>
+<main id="home" hidden></main>
+<main id="ed" hidden><section id="write"></section><section id="board"></section>
+<aside id="pane"><div class="look"><div id="sw"><canvas id="c" tabindex="0" aria-label="Кадр в 3D. Тяни, чтобы обойти героя, щипок или колесо меняет расстояние"></canvas><div id="tag"></div><div id="vw" role="group" aria-label="Вид"><button data-o="cam" aria-pressed="true">Из камеры</button><button data-o="out" aria-pressed="false">Со стороны</button></div><div id="stick" aria-hidden="true"><i></i></div><p id="sub"></p></div>
+<div id="tl" role="group" aria-label="Кадры по времени"></div><div class="tr"><button id="pv" aria-label="Предыдущий кадр">‹</button><button id="pl" class="k">Смотреть</button><button id="nx" aria-label="Следующий кадр">›</button><span id="tm"></span></div></div>
+<div class="set"><div id="why"></div><div id="ctl"></div></div></aside></main>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+<script src="three.min.js?v=1"></script><script src="config.js?v=1"></script><script src="engine.js?v=1"></script><script src="sample.js?v=1"></script><script src="stage.js?v=1"></script><script src="store.js?v=1"></script><script src="app.js?v=1"></script></body></html>
