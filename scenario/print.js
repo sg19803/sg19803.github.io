@@ -57,9 +57,12 @@ function session(data, o) {
 
   /* ---------- DOM ---------- */
   var ov = el('div', 'pr-ov'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Печать сценария'); ov.tabIndex = -1;
+  var part = { title: true, text: true, board: false, plan: false }, scope = 'all', pick = '', shots = data.shots || [], total = shots.length;
+  if (o.meta && o.meta.part) for (var pk in part) if (typeof o.meta.part[pk] === 'boolean') part[pk] = o.meta.part[pk];
+  if (!part.title && !part.text && !part.board && !part.plan) part.text = true;
   var bar = el('div', 'pr-bar'), r1 = el('div', 'pr-r'), r2 = el('div', 'pr-r');
   function btn(t, c) { var b = el('button', c || '', t); b.type = 'button'; return b; }
-  var bPic = btn('Картинки с кадрами'), grp = el('div', 'pl'), bM = btn('На полях'), bB = btn('Крупные под текстом');
+  var bPic = btn('Картинки в сценарии'), grp = el('div', 'pl'), bM = btn('На полях'), bB = btn('Крупные под текстом');
   grp.append(bM, bB);
   var ck = el('label', 'pr-ck'), ckI = el('input'); ckI.type = 'checkbox'; ck.append(ckI, el('span', '', 'Подписи: крупность и линза'));
   var bTi = btn('Титульный лист'), cnt = el('span', 's'), bPr = btn('Печать', 'k'), bCl = btn('Закрыть');
@@ -72,13 +75,34 @@ function session(data, o) {
     i.addEventListener('input', function () { info[key] = i.value; setMeta(); soon(); });
   }
   field('Автор', 'author'); field('По мотивам, если есть', 'source'); field('Контакты', 'contacts', true);
-  bar.append(r1, ti, r2);
+  var r0 = el('div', 'pr-r'), rs = el('div', 'pr-r'), pB = {}, sB = {}, sI = el('input', 'in pr-in'), sM = el('span', 's');
+  r0.append(el('b', 'pr-lb', 'Что печатать'));
+  [['title', 'Титульный лист'], ['text', 'Сценарий'], ['board', 'Раскадровка с картинками'], ['plan', 'План съёмки']].forEach(function (x) {
+    var b = pB[x[0]] = btn(x[1]); r0.append(b); b.onclick = function () { part[x[0]] = !part[x[0]]; changed(); };
+  });
+  rs.append(el('b', 'pr-lb', 'Какие кадры'));
+  [['all', 'Весь сценарий'], ['step', 'Текущий шаг'], ['one', 'Текущий кадр'], ['pick', 'Выбрать']].forEach(function (x) {
+    var b = sB[x[0]] = btn(x[1]); rs.append(b); b.onclick = function () { scope = x[0]; load(); changed(); if (scope === 'pick') sI.focus(); };
+  });
+  sI.placeholder = 'Например: 1-5, 8, 3'; sI.setAttribute('aria-label', 'Номера кадров'); sI.oninput = function () { pick = sI.value; load(); sync(); soon(); };
+  rs.append(sI, sM); sM.setAttribute('role', 'status');
+  function load() {
+    var r = o.data ? o.data(scope, pick) : null; if (!r) return;
+    sM.textContent = r.error || ''; sM.classList.toggle('bad', !!r.error); if (r.error && scope === 'pick' && pick.trim()) return;
+    data = r.data; shots = data.shots || [];
+  }
+  bTi.textContent = 'Автор и контакты';
+  bar.append(r0, rs, r1, ti, r2);
   var doc = el('div', 'pr-doc'); doc.tabIndex = 0;
   ov.append(bar, doc);
 
-  function setMeta() { if (o.onMeta) try { o.onMeta({ author: info.author, source: info.source, contacts: info.contacts, pic: meta.pic, cap: meta.cap }); } catch (e) {} }
+  function setMeta() { if (o.onMeta) try { o.onMeta({ author: info.author, source: info.source, contacts: info.contacts, pic: meta.pic, cap: meta.cap, part: { title: part.title, text: part.text, board: part.board, plan: part.plan } }); } catch (e) {} }
   function sync() {
     bPic.setAttribute('aria-pressed', meta.pic !== 'off');
+    for (var k in pB) pB[k].setAttribute('aria-pressed', part[k]);
+    for (k in sB) sB[k].setAttribute('aria-pressed', scope === k);
+    sI.hidden = scope !== 'pick'; r1.hidden = !part.text; if (!part.title) ti.hidden = true; bTi.hidden = !part.title;
+    bPr.disabled = !part.title && !part.text && !part.board && !part.plan;
     grp.hidden = ck.hidden = meta.pic === 'off';
     bM.setAttribute('aria-pressed', meta.pic === 'margin'); bB.setAttribute('aria-pressed', meta.pic === 'big');
     ckI.checked = meta.cap;
@@ -114,7 +138,7 @@ function session(data, o) {
   }
   function fill(n) {
     var r = cache.get(n); if (!r || !r.url) return;
-    doc.querySelectorAll('.pr-pic[data-n="' + n + '"] .pr-fr').forEach(function (f) {
+    doc.querySelectorAll('[data-n="' + n + '"] .pr-fr').forEach(function (f) {
       if (f.firstChild) return;
       var i = el('img'); i.alt = ''; i.decoding = 'async'; i.draggable = false; i.src = r.url; f.appendChild(i);
     });
@@ -145,7 +169,8 @@ function session(data, o) {
           it = { k: 'd', b: b++, hdr: hd, hdrC: nm ? [{ c: 'nm', L: wrap(nm + ' (ПРОД.)', cN) }] : [], body: { c: 'sy', L: sl } };
           last = null;
         } else {
-          var isT = bl.t === 'title', x = isT ? 'ТИТР: ' + (bl.x || '') : String(bl.x == null ? '' : bl.x);
+          if (bl.t === 'title') { it = { k: 'd', b: b++, hdr: [{ c: 'a', L: ['ТИТР:', ''] }], hdrC: [], body: { c: 'pa', L: trim(wrap(bl.x, cP)) } }; last = null; pic(it, bl.n); seq.push(it); return; }
+          var isT = false, x = isT ? 'ТИТР: ' + (bl.x || '') : String(bl.x == null ? '' : bl.x);
           if (!isT && !mode && bl.join && last) {          /* склейка абзацев, когда картинок нет */
             last.raw += ' ' + x; last.body.L = trim(wrap(last.raw, cA)); return;
           }
@@ -213,19 +238,41 @@ function session(data, o) {
   function sheet() { var w = el('div', 'pr-pw'), p = el('div', 'pr-pg'); w.appendChild(p); doc.appendChild(w); return p; }
   function titlePage() {
     var t = up(info.title0), a = info.author.trim(), s = info.source.trim(), c = info.contacts.replace(/\s+$/, '');
-    if (!t && !a && !s && !c) return false;
-    var p = sheet(), cT = cap(3.25, 3.25), y = 14 * LH;
+    if (!part.title) return false;
+    var p = sheet(), cT = cap(7, 5.75), y = 14 * LH;
     function add(txt, tag) {
       var L = trim(wrap(txt, cT)); if (!L.length) return;
       var d = el('div', 'pr-x pr-tt', L.join('\n')); d.style.top = px(y); d.dataset.t = tag; p.appendChild(d); y += (L.length + 1) * LH;
     }
-    add(t, 'title'); add(a, 'author');
-    if (s) add(/^по мотивам/i.test(s) ? s : (/^(по |на основе)/i.test(s) ? '' : 'По мотивам ') + s, 'source');
+    add(t, 'title'); if (a) add(a, 'author'); else { add('Имя автора', 'author'); p.lastChild.classList.add('pr-no'); }
+    add(!s ? 'Оригинальный сценарий' : /^(по |на основе|ориг|экраниз)/i.test(s) ? s : 'По мотивам ' + s, 'source');
     if (c) {
-      var L = []; c.split(/\r?\n/).forEach(function (l) { L = L.concat(wrap(l, cap(8.25, 2.5))); });
-      var d = el('div', 'pr-x pr-ct', L.join('\n')); d.style.bottom = '1.6cm'; d.dataset.t = 'contacts'; p.appendChild(d);
+      var L = []; c.split(/\r?\n/).forEach(function (l) { L = L.concat(wrap(l, cap(12, 2.5))); });
+      var d = el('div', 'pr-x pr-ct', L.join('\n')); d.style.bottom = '1.25cm'; d.dataset.t = 'contacts'; p.appendChild(d);
     }
     return true;
+  }
+  // раскадровка: картинка, номер, текст и как снять
+  function board(order) {
+    var C = vert ? 4 : 2, R = vert ? 2 : 4, p, g;
+    shots.forEach(function (s, i) {
+      if (i % (C * R) === 0) { p = sheet(); p.classList.add('pr-sans'); p.append(el('div', 'pr-ht', 'Раскадровка. ' + (data.title || ''))); p.append(el('div', 'pr-num', String(i / (C * R) + 1))); g = el('div', 'pr-gr'); g.style.gridTemplateColumns = 'repeat(' + C + ',1fr)'; p.append(g); }
+      var c = el('div', 'pr-cd'), f = el('div', 'pr-fr'); c.dataset.n = s.n; f.style.aspectRatio = vert ? '9/16' : '16/9';
+      c.append(f, el('div', 'pr-c1', (s.n + 1) + '. ' + s.text), el('div', 'pr-c2', s.how + '. ' + s.cam)); g.append(c); if (order.indexOf(s.n) < 0) order.push(s.n);
+    });
+  }
+  // план: по местам и линзам, чтобы не переставлять свет и не менять линзу туда-сюда
+  function plan() {
+    var p = null, y = 0, lim = 0, no = 0, key = null, L = shots.map(function (s, i) { return [s, i]; });
+    var kf = {}, ks = [], lk = {}; L.forEach(function (x) { if (!(x[0].loc in kf)) { kf[x[0].loc] = ks.length; ks.push(x[0].loc); } lk[x[0].lens] = 1; });
+    L.sort(function (a, b) { return kf[a[0].loc] - kf[b[0].loc] || a[0].mm - b[0].mm || a[1] - b[1]; });
+    function page() { p = sheet(); p.classList.add('pr-sans'); p.append(el('div', 'pr-ht', 'План съёмки. ' + (data.title || '')), el('div', 'pr-num', String(++no))); var b = el('div', 'pr-pl'); p.append(b); return b; }
+    var b = page();
+    function add(e) { b.append(e); if (b.scrollHeight > b.clientHeight + 1 && b.children.length > 1) { e.remove(); var h = b.lastChild; if (h && h.classList.contains('pr-ph')) h.remove(); else h = null; b = page(); if (h) b.append(h); b.append(e); } }
+    L.forEach(function (x) {
+      var s = x[0], k = s.loc + ', линза ' + s.lens; if (k !== key) { key = k; add(el('div', 'pr-ph', k)); }
+      var r = el('div', 'pr-ro'); r.append(el('i'), el('b', '', String(s.n + 1)), el('span', '', s.text), el('span', 'pr-c2', s.how + '. ' + s.cam)); add(r);
+    });
   }
   function draw(pages) {
     doc.textContent = '';
@@ -245,8 +292,11 @@ function session(data, o) {
         p.appendChild(d); if (order.indexOf(q.n) < 0) order.push(q.n);
       });
     });
-    used = order;
-    cnt.textContent = plural(pages.length + (tp ? 1 : 0));
+    if (part.board) board(order);
+    if (part.plan) plan();
+    used = order; var np = doc.querySelectorAll('.pr-pw').length;
+    cnt.textContent = (shots.length === total ? 'Все кадры: ' + total : 'Кадров: ' + shots.length + ' из ' + total) + '. ' + plural(np);
+    if (!np) doc.append(el('p', 's', 'Выбери вверху, что печатать.'));
     fit();
     order.forEach(function (n) { getImg(n); fill(n); });
   }
@@ -274,7 +324,7 @@ function session(data, o) {
   function redraw() {
     if (dead) return;
     var a = anchor(); info.title0 = data.title || '';
-    draw(paginate(items()));
+    draw(part.text ? paginate(items()) : []);
     restore(a);
   }
 
@@ -290,7 +340,7 @@ function session(data, o) {
       bPr.textContent = 'Готовлю картинки…';
       return Promise.all(todo.map(getImg)).then(wait);
     };
-    (meta.pic === 'off' ? Promise.resolve() : wait()).then(function () {
+    (used.length ? wait() : Promise.resolve()).then(function () {
       bPr.textContent = 'Печать'; bPr.disabled = false; busy = false;
       if (!dead) try { window.print(); } catch (e) {}
     });
