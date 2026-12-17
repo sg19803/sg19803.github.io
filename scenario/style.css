@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#111113,#f2f2f0);--sub:light-dark(#5b5b60,#a9a9ae);--ln:light-dark(#d9d9dc,#38383d);--f:light-dark(#f3f3f4,#1e1e21);--red:light-dark(#d62414,#ff5a45);--ok:light-dark(#1c7c43,#56c98a);--h:150px}
+:root{color-scheme:light dark;--bg:#fff;--ink:#111113;--sub:#5b5b60;--ln:#d9d9dc;--f:#f3f3f4;--red:#d62414;--ok:#1c7c43;--h:150px}@media(prefers-color-scheme:dark){:root{--bg:#121214;--ink:#f2f2f0;--sub:#a9a9ae;--ln:#38383d;--f:#1e1e21;--red:#ff5a45;--ok:#56c98a}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;overscroll-behavior-y:none}
 h1{font-size:clamp(30px,5vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0}h3{font-size:19px;line-height:1.25;margin:0}p{margin:0}
@@ -46,3 +46,10 @@ dialog{border:0;border-radius:18px;padding:24px;max-width:min(560px,calc(100vw -
 @media(max-height:470px) and (orientation:landscape){#hd{position:static}#ed[data-v=write] #pane{top:8px;max-height:calc(100dvh - 16px)}#ed[data-v=play] #sw{max-height:86dvh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(prefers-reduced-transparency:reduce){#hd{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+.hint{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--f);border-radius:12px;padding:10px 14px;margin:0 0 18px}.hint[hidden]{display:none}.hint [data-hx]{border:0;background:none;color:var(--sub);margin-left:auto}
+#undo{font-size:20px;line-height:1;min-width:44px;padding:4px 10px}#undo:disabled{opacity:.35;cursor:default}#title{min-width:0;text-overflow:ellipsis}
+@media(pointer:coarse){#hd button,#tabs button,.sb button,.sb select,#why .lk,.pl button,.sh select{min-height:44px}#tl{height:40px}}
+@media(max-width:760px){#undo{order:2;min-height:36px}}
+dialog>.row:last-child{position:sticky;bottom:-24px;background:var(--bg);padding:12px 0 14px;margin-bottom:-14px}
+@media(min-width:761px) and (max-width:1120px){.bar{flex-wrap:wrap;gap:6px 8px}#back span{display:none}#back{min-width:44px;order:0}#title{order:1;flex:1 1 30%}#undo,#prt,#opt{order:2}#tabs{order:3;flex:1 1 70%;max-width:calc(100% - 200px)}#tabs button{flex:1;white-space:nowrap}.bar .sync{order:4}}

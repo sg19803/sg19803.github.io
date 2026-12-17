@@ -48,7 +48,7 @@ function css() {
 }
 
 function session(data, o) {
-  var meta = { pic: 'off', cap: false };
+  var meta = { pic: 'off', cap: false, names: o.meta && o.meta.names === 'first' ? 'first' : 'all' };
   if (o.meta) { if (/^(off|margin|big)$/.test(o.meta.pic)) meta.pic = o.meta.pic; meta.cap = !!o.meta.cap; }
   var mem = meta.pic === 'big' ? 'big' : 'margin';
   var info = { author: data.author || '', source: data.source || '', contacts: data.contacts || '' };
@@ -87,21 +87,24 @@ function session(data, o) {
   sI.placeholder = 'Например: 1-5, 8, 3'; sI.setAttribute('aria-label', 'Номера кадров'); sI.oninput = function () { pick = sI.value; load(); sync(); soon(); };
   rs.append(sI, sM); sM.setAttribute('role', 'status');
   function load() {
-    var r = o.data ? o.data(scope, pick) : null; if (!r) return;
+    var r = o.data ? o.data(scope, pick, meta.names) : null; if (!r) return;
     sM.textContent = r.error || ''; sM.classList.toggle('bad', !!r.error); if (r.error && scope === 'pick' && pick.trim()) return;
     data = r.data; shots = data.shots || [];
   }
+  var rn = el('div', 'pr-r'), nA = btn('Всегда'), nF = btn('При первом появлении');
+  rn.append(el('b', 'pr-lb', 'Имена ЗАГЛАВНЫМИ'), nA, nF);
+  nA.onclick = function () { meta.names = 'all'; load(); changed(); }; nF.onclick = function () { meta.names = 'first'; load(); changed(); };
   bTi.textContent = 'Автор и контакты';
-  bar.append(r0, rs, r1, ti, r2);
+  bar.append(r0, rs, rn, r1, ti, r2);
   var doc = el('div', 'pr-doc'); doc.tabIndex = 0;
   ov.append(bar, doc);
 
-  function setMeta() { if (o.onMeta) try { o.onMeta({ author: info.author, source: info.source, contacts: info.contacts, pic: meta.pic, cap: meta.cap, part: { title: part.title, text: part.text, board: part.board, plan: part.plan } }); } catch (e) {} }
+  function setMeta() { if (o.onMeta) try { o.onMeta({ author: info.author, source: info.source, contacts: info.contacts, pic: meta.pic, cap: meta.cap, names: meta.names, part: { title: part.title, text: part.text, board: part.board, plan: part.plan } }); } catch (e) {} }
   function sync() {
     bPic.setAttribute('aria-pressed', meta.pic !== 'off');
     for (var k in pB) pB[k].setAttribute('aria-pressed', part[k]);
     for (k in sB) sB[k].setAttribute('aria-pressed', scope === k);
-    sI.hidden = scope !== 'pick'; r1.hidden = !part.text; if (!part.title) ti.hidden = true; bTi.hidden = !part.title;
+    sI.hidden = scope !== 'pick'; r1.hidden = rn.hidden = !part.text; nA.setAttribute('aria-pressed', meta.names === 'all'); nF.setAttribute('aria-pressed', meta.names === 'first'); if (!part.title) ti.hidden = true; bTi.hidden = !part.title;
     bPr.disabled = !part.title && !part.text && !part.board && !part.plan;
     grp.hidden = ck.hidden = meta.pic === 'off';
     bM.setAttribute('aria-pressed', meta.pic === 'margin'); bB.setAttribute('aria-pressed', meta.pic === 'big');
@@ -166,7 +169,7 @@ function session(data, o) {
           if (rem) hd.push({ c: 'pa', L: wrap('(' + rem + ')', cP) });
           var sl = trim(wrap(bl.say, cS));
           if (!hd.length && !sl.length) { last = null; return; }
-          it = { k: 'd', b: b++, hdr: hd, hdrC: nm ? [{ c: 'nm', L: wrap(nm + ' (ПРОД.)', cN) }] : [], body: { c: 'sy', L: sl } };
+          it = { k: 'd', b: b++, hdr: hd, hdrC: nm ? [{ c: 'nm', L: wrap(nm + ' (ПРОД.)', cN) }] : [], body: { c: 'sy', L: sl }, raw: String(bl.say || ''), w: cS, more: wrap('(ДАЛЬШЕ)', cN) };
           last = null;
         } else {
           if (bl.t === 'title') { it = { k: 'd', b: b++, hdr: [{ c: 'a', L: ['ТИТР:', ''] }], hdrC: [], body: { c: 'pa', L: trim(wrap(bl.x, cP)) } }; last = null; pic(it, bl.n); seq.push(it); return; }
@@ -176,7 +179,7 @@ function session(data, o) {
           }
           var L = trim(wrap(x, cA));
           if (!L.length) { last = null; return; }
-          it = { k: isT ? 't' : 'a', b: b++, hdr: [], hdrC: [], raw: x, body: { c: 'a', L: L } };
+          it = { k: isT ? 't' : 'a', b: b++, hdr: [], hdrC: [], raw: x, w: cA, body: { c: 'a', L: L } };
           last = isT ? null : it;
         }
         pic(it, bl.n); seq.push(it);
@@ -206,7 +209,7 @@ function session(data, o) {
     }
     np();
     seq.forEach(function (it, ix) {
-      var nx = seq[ix + 1], L = it.body.L, first = true, done = false, ln = 0, g = 0;
+      var nx = seq[ix + 1], L = it.body.L, first = true, done = false, ln = 0, g = 0, rest = null;
       while (g++ < 400) {
         var empty = !pg.e.length && !pg.p.length, mp = (!done && it.mP) || 0, E = (!done && it.E) || 0;
         var h = hh(it, first), n = L.length, yT = empty ? 0 : y + LH;
@@ -217,6 +220,16 @@ function session(data, o) {
           fit = yN + minFirst(nx) <= BODY;
         }
         if (fit) { put(it, first, L, ln, yT, mp, E, true); break; }
+        if (it.raw && n >= 4) {
+          var sn = (rest == null ? it.raw : rest).match(/[^.!?…]+[.!?…]+["»”)]*\s*|[^.!?…]+$/g) || [], mr = it.more ? 1 : 0, m, A = null;
+          for (m = sn.length - 1; m > 0; m--) { A = trim(wrap(sn.slice(0, m).join(''), it.w)); if (h + (A.length + mr) * LH <= rem && (m > 1 || A.length > 1)) break; }
+          if (m > 0 && (!mp || mp <= rem)) {
+            put(it, first, A, ln, yT, mp, 0, false);
+            if (mr) { pg.e.push({ c: 'nm', y: y, t: it.more[0], b: it.b, l: ln }); y += LH; }
+            rest = sn.slice(m).join(''); ln += A.length; L = trim(wrap(rest, it.w)); first = false; if (mp) done = true; np(); continue;
+          }
+          if (!empty) { np(); continue; }
+        }
         if (it.k !== 'h' && n >= 4) {
           var k = 0; for (var c = n - 2; c >= 2; c--) if (h + c * LH <= rem) { k = c; break; }
           if (k && (!mp || mp <= rem)) {
@@ -248,7 +261,7 @@ function session(data, o) {
     add(!s ? 'Оригинальный сценарий' : /^(по |на основе|ориг|экраниз)/i.test(s) ? s : 'По мотивам ' + s, 'source');
     if (c) {
       var L = []; c.split(/\r?\n/).forEach(function (l) { L = L.concat(wrap(l, cap(12, 2.5))); });
-      var d = el('div', 'pr-x pr-ct', L.join('\n')); d.style.bottom = '1.25cm'; d.dataset.t = 'contacts'; p.appendChild(d);
+      var d = el('div', 'pr-x pr-ct', L.join('\n')); d.style.top = px(Math.min(38 * LH, BODY - L.length * LH)); d.dataset.t = 'contacts'; p.appendChild(d);
     }
     return true;
   }
@@ -279,7 +292,7 @@ function session(data, o) {
     var tp = titlePage(), order = [];
     pages.forEach(function (pg, i) {
       var p = sheet();
-      p.appendChild(el('div', 'pr-num', (i + 1) + '.'));
+      p.appendChild(el('div', 'pr-num', String(i + 1)));
       pg.e.forEach(function (e) {
         var d = el('div', 'pr-x pr-' + e.c, e.t); d.style.top = px(e.y); d.dataset.b = e.b; d.dataset.l = e.l;
         if (e.tt) d.dataset.t = 'title'; p.appendChild(d);
