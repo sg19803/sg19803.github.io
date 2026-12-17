@@ -29,8 +29,10 @@
         if (c.isConnected && !c._d) {
           c._d = 1;
           try {
-            var src = face(c._a);
-            if (src) c.querySelector('img').src = src;
+            var src = face(c._a), im = c.querySelector('img');
+            if (src && typeof src.then === 'function') {
+              src.then(function (u) { if (u && c.isConnected) im.src = u; }, function () {});
+            } else if (src) im.src = src;
           } catch (e) { /* keep placeholder */ }
         }
         pump();
@@ -56,7 +58,7 @@
     return obs;
   }
 
-  function card(a, n, taken) {
+  function card(a, n, taken, tt) {
     var b = mk('button', 'ac');
     b.type = 'button';
     b.dataset.id = a.id;
@@ -67,23 +69,23 @@
     p.appendChild(img);
     b.appendChild(p);
     b.appendChild(mk('div', 'an', a.title));
-    var t = taken ? 'уже в сценарии' : used(n);
+    var t = taken ? tt : used(n);
     if (t) b.appendChild(mk('div', 's', t));
     if (taken) b.disabled = true;
     return b;
   }
 
-  function newCard() {
+  function newCard(text) {
     var b = mk('button', 'ac new');
     b.type = 'button';
-    b.appendChild(mk('div', 'an', '+ Новый актёр'));
+    b.appendChild(mk('div', 'an', text));
     return b;
   }
 
-  function grid(list, nOf, taken) {
-    var g = mk('div', 'acs');
+  function grid(list, nOf, taken, wide, tt) {
+    var g = mk('div', wide ? 'acs acw' : 'acs');
     list.forEach(function (a) {
-      g.appendChild(card(a, nOf ? nOf(a.id) : 0, taken && taken.has(a.id)));
+      g.appendChild(card(a, nOf ? nOf(a.id) : 0, taken && taken.has(a.id), tt));
     });
     return g;
   }
@@ -91,10 +93,10 @@
   function home(el, o) {
     var list = o.list || [];
     el.textContent = '';
-    el.appendChild(mk('h2', null, 'Актёры'));
-    el.appendChild(mk('p', 's', 'Создал один раз – бери в любой сценарий'));
-    var g = grid(list, o.used);
-    var nc = newCard();
+    el.appendChild(mk('h2', null, o.title || 'Актёры'));
+    el.appendChild(mk('p', 's', o.hint != null ? o.hint : 'Создал один раз – бери в любой сценарий'));
+    var g = grid(list, o.used, null, o.wide);
+    var nc = newCard(o.newText || '+ Новый актёр');
     g.appendChild(nc);
     g.addEventListener('click', function (e) {
       var b = e.target.closest('.ac');
@@ -123,8 +125,8 @@
     }
     var holder = mk('div');
     holder.style.marginTop = '12px';
-    var g = grid(list, null, o.taken);
-    var none = mk('p', 's', 'В базе пока никого нет');
+    var g = grid(list, null, o.taken, o.wide, o.takenText || 'уже в сценарии');
+    var none = mk('p', 's', o.emptyText || 'В базе пока никого нет');
     if (list.length) holder.appendChild(g); else holder.appendChild(none);
     dlg.appendChild(holder);
     g.addEventListener('click', function (e) {
@@ -140,7 +142,7 @@
     });
     var row = mk('div', 'row');
     if (o.onNew) {
-      var bn = mk('button', 'k', 'Новый герой');
+      var bn = mk('button', 'k', o.newText || 'Новый герой');
       bn.type = 'button'; bn.id = 'an';
       bn.addEventListener('click', function () { o.onNew(); });
       row.appendChild(bn);

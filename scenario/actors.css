@@ -10,3 +10,5 @@
 .ac.new{justify-content:center;align-items:center;text-align:center;border-style:dashed;min-height:120px}
 .ac[hidden]{display:none}
 .acc button{white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.acs.acw{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+.acs.acw .ac .acp{aspect-ratio:16/9}

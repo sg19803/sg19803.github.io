@@ -20,6 +20,8 @@ const ANGLES=['Прямой','Верхний','Нижний','Птичий по�
 const AEL=[0,34,-20,64,-8,0,0,0];
 const MOVES=['Стоит','Панорама','Тилт','Проходка','Зум','Кран','Стедикам','Дрон'];
 const LENS={13:'0,5×',24:'1×',48:'2×',77:'3×'},LENSES=[13,24,48,77];
+// режимы камеры iPhone 14 Pro Max. Киноэффект: только 1× и 3×, до 4K 30 к/с. Экшн: до 2,8K, обрезает края, нужен яркий свет. Замедленно: 1080p, 120 или 240 к/с
+const MODES={video:{t:'Видео',r:'4K',f:24},cine:{t:'Киноэффект',r:'4K',f:24},act:{t:'Видео, «Экшн»',r:'2,8K',f:24},slow:{t:'Замедленно',r:'HD',f:120}};
 const LOCS={room:'Комната',cafe:'Кафе, ресторан',studio:'Студия',street:'Улица',road:'Дорога',beach:'Пляж',park:'Парк, лес',stage:'Сцена'};
 const PROPS={phone:'телефон',letter:'письмо',guitar:'гитара',keys:'ключи',cup:'чашка',watch:'часы',door:'дверь',eyes:'глаза',hands:'руки'};
 const rx=s=>new RegExp('(?<![а-яa-z])(?:'+s+')[а-яa-z]*','g');
@@ -34,6 +36,7 @@ const RUN=rx('беж|бега|вбега|выбега|убега|гон[ия]|м
  FEAR=rx('страх|страш|боит|тревог|тревож|опасн|стран|чуж|паник|кошмар|безум|голов(?:а|ой)? круж'),POWER=rx('побед|побежд|сил[аеу]|сильн|власт|угрож|враг|главн|уверен|триумф'),WEAK=rx('одинок|один(?![а-я])|одна(?![а-я])|слаб|мал(?:ень|ый)|упал|пада|провал|потеря|сломл|дно|отчая'),
  SAD=rx('груст|печал|плач|слез|провал|потеря|устал|одинок|стыд|отчая'),JOY=rx('улыб|смеет|радост|рад(?![иу])|счаст|побед|обнима'),LOOK=rx('смотр|гляд|видит|увидел|взгляд|чита|экран|телефон|письм|записк|сообщен'),
  SIT=rx('сад[ия]тся|сел(?![ао])|села|сид'),FLOOR=rx('лежит|ложит|упал|пада|на полу|на земл'),STAND=rx('вста|подним|беж|ид[еу]|шел|шла|вход|вош|выход|выш|уход|уш[ел]|танц|прыг'),NIGHT=rx('ноч|темн|полноч'),DUSK=rx('вечер|закат|сумер|рассвет'),DAY=rx('утр|день|днем|солнц'),PLAY=rx('игра|репетир|соло|рифф|аккорд');
+const SLOW=rx('замедл|рапид|слоумо');
 const CROWD=rx('толп|прохож|люди(?![а-я])|людей|людьми|посетител|гост(?:и|ей|ями)|публик|очеред|зрител'),EMPTY=rx('пуст(?![ия]т)|безлюд|никого|ни души');
 const LOCRX=[['cafe',rx('кафе|ресторан|бар(?:а|е|у|ом)?(?![а-я])|столовой|таверн|пиццери|кофейн')],['studio',rx('студи|гараж|мастерск|репетиц')],['stage',rx('сцен[аыуе]|концерт|клуб|зал(?:е|а|у)?(?![а-я])|зрител')],['beach',rx('пляж|мор[еяюс]|берег|волн|песок|песк|набереж')],['park',rx('парк|лес(?:у|а)?(?![а-я])|дерев|гор[аыу](?![а-я])')],['road',rx('дорог|трасс|шоссе|машин|авто(?:б|м)')],['street',rx('улиц|город|двор|площад|переул|мост')],['room',rx('комнат|квартир|дом(?:а|е|у|ом)?(?![а-я])|кухн|спальн|кабинет|офис|коридор')]];
 const PROPRX=[['guitar',rx('гитар|струн|гриф|медиатор')],['phone',rx('телефон|экран|смартфон|сообщен')],['letter',rx('письм|записк|бумаг|конверт|фото|афиш|деньг|купюр')],['keys',rx('ключ')],['cup',rx('чаш|кофе|стакан|бокал|бутыл')],['watch',rx('час(?:ы|ах|ам|ов)(?![а-я])|стрелк')],['door',rx('двер|замок')],['eyes',rx('глаза?(?![а-я])|слез')],['hands',rx('рук(?:а|и|у|ой|ах|ами)?(?![а-я])|пальц|палец|ладон|кулак')]];
@@ -118,14 +121,28 @@ function plan(script){const V=script.fmt==='v'?1:0,cast=(script.cast&&script.cas
     else if(q.kind=='place'&&q.first){m=1;my='Поворот камеры знакомит с местом.'}
     else if(q.kind=='emo'&&[1,5,7].includes(q.si)){m=3;my='Камера медленно подходит к лицу: зритель чувствует важность момента.'}
     q.move=o(q,'move',m);q.my=q.o.move!=null&&q.o.move!=m?'Движение ты выбрал сам.':my;
-    q.lens=q.o.lens||SIZES[q.size][V?'v':'h'];q.dist=q.o.dist||distFor(q.size,q.lens,V);
+    q.lens=q.o.lens||SIZES[q.size][V?'v':'h'];if(q.o.mode=='cine'&&!q.o.lens)q.lens=q.lens<48?24:77;q.dist=q.o.dist||distFor(q.size,q.lens,V);
     // камера с одной стороны линии, сдвиг от 30 градусов
     const same=p&&p.who===q.who&&p.loc===q.loc;let c=null;if(az==null)c=20;else{side=-side;const want=q.kind=='emo'||q.kind=='dlg'?22*side:40*side;let bm=1e9;for(const x of[-70,-55,-38,-22,-5,12,28,45,60,75]){if(same&&Math.abs(x-az)<30)continue;const d=Math.abs(x-want);if(d<bm){bm=d;c=x}}}
     if(q.o.az!=null)c=q.o.az;q.daz=p&&az!=null?Math.round(c-az):0;q.az=c;az=c;
     q.el=q.o.el!=null?q.o.el:AEL[q.angle];
-    q.dur=q.o.dur||dur(q);q.t0=t0;t0+=q.dur;q.other=other(i);join(q,p);why(q,p,i,n)});
+    q.dur=q.o.dur||dur(q);q.t0=t0;t0+=q.dur;q.other=other(i);camMode(q);join(q,p);why(q,p,i,n)});
   return out;
   function o(q,f,v){return q.o[f]!=null?q.o[f]:v}}
+// какой режим включить в «Камере» и почему
+function camMode(q){const dark=q.time=='night',close=q.lens==77&&q.dist<.7,out=!INDOOR[q.like];let m='video',y='Обычное видео: всё резкое, зритель видит и героя, и место.';
+  if(has(SLOW,q.s)){m='slow';y='Слово «'+has(SLOW,q.s)+'»: 120 кадров в секунду, на монтаже будет плавное замедление.'}
+  else if(q.move==6&&out&&!dark){m='act';y='Бежишь рядом с героем: «Экшн» убирает тряску. Он обрезает края, отойди чуть дальше.'}
+  else if(q.move==6)y='Бежишь рядом с героем, но «Экшну» нужен яркий свет, а здесь темно. Снимай обычное видео и держи телефон двумя руками.';
+  else if(q.kind=='det')y='Обычное видео: предмет должен быть резким целиком.';
+  else if((q.kind=='emo'||q.kind=='dlg'||q.kind=='act'&&!q.big)&&q.size>=3&&q.size<8){
+    if(dark)y='Обычное видео: в темноте киноэффект размывает с ошибками.';
+    else if(q.lens==48||q.lens==13)y='Обычное видео: на '+LENS[q.lens]+' киноэффекта нет, он работает только на 1× и 3×. Нужен мягкий фон – выбери «Киноэффект», линза и расстояние поменяются сами.';
+    else if(close)y='Обычное видео: для киноэффекта на 3× ты слишком близко.';
+    else{m='cine';y='Важен человек, а не фон: киноэффект размоет всё за ним.'}}
+  const u=MODES[q.o.mode]?q.o.mode:null;let bad='';
+  if(u){if(u!=m)y='Режим ты выбрал сам.';m=u;if(u=='cine'&&(q.lens==48||q.lens==13))bad='На '+LENS[q.lens]+' киноэффекта нет. Переключи на 1× или 3×.';else if(u=='cine'&&dark)bad='В темноте киноэффект ошибается, добавь света.';else if(u=='act'&&(dark||!out))bad='«Экшну» нужен яркий свет.'}
+  q.cam={m,...MODES[m],why:y,bad}}
 const INDOOR={room:1,studio:1,stage:1,cafe:1};
 function like(s,k){const p=(s.places||[]).find(p=>'p:'+p.id==k);return p?p.like:k}
 function locName(s,k){const p=(s.places||[]).find(p=>'p:'+p.id==k);return p?p.name:LOCS[k]||k}
@@ -145,10 +162,10 @@ function why(q,p,i,n){const K={place:'зритель должен понять, 
   else if(q.si==9&&q.size>=5&&q.size<8)s+=' Кульминация: подходим ближе.';
   else if(i==n-1&&q.si==10)s+=' Финал отходит и рифмуется с началом.';
   if(q.o.size==null&&q.size!==q.want)s+=' Сам по себе сюда просится «'+SIZES[q.want].t.toLowerCase()+'», но тогда соседние кадры плохо склеились бы.';
-  q.why=[['Где мы',STEPS[q.si].t+'. '+STEPS[q.si].w],['Почему такая крупность',s],['Почему после прошлого кадра',q.join.t],['Почему такой ракурс',q.ay],['Камера',q.my],['Как снять',LENS[q.lens]+' ('+q.lens+' мм), встань в '+fmtDist(q.dist)+' от героя.'+(q.lens==77&&q.dist<.7?' Так близко 3× может не сфокусироваться, проверь.':'')]]}
-function planText(script,sh){const V=script.fmt=='v',line=(q,i)=>`${i+1}. ${q.t} | ${SIZES[q.size].t} | ${LENS[q.lens]}, ${fmtDist(q.dist)} | ${ANGLES[q.angle]} | ${MOVES[q.move]} | ${String(q.dur).replace('.',',')} с${q.inn.length?' | ещё в сцене: '+q.inn.map(i=>script.cast[i]).join(', '):''}${q.crowd?' | массовка: '+(q.crowd>1?'много':'немного'):''}`;
+  q.why=[['Где мы',STEPS[q.si].t+'. '+STEPS[q.si].w],['Почему такая крупность',s],['Почему после прошлого кадра',q.join.t],['Почему такой ракурс',q.ay],['Камера',q.my],['Режим на iPhone',q.cam.t+', '+q.cam.r+', '+q.cam.f+' к/с. '+q.cam.why+(q.cam.bad?' '+q.cam.bad:'')],['Как снять','Нажми '+LENS[q.lens]+' ('+q.lens+' мм), встань в '+fmtDist(q.dist)+' от героя.'+(q.lens==77&&q.dist<.7?' Так близко 3× может не сфокусироваться, проверь.':'')]]}
+function planText(script,sh){const V=script.fmt=='v',line=(q,i)=>`${i+1}. ${q.t} | ${SIZES[q.size].t} | ${q.cam.t} ${q.cam.r} ${q.cam.f} | ${LENS[q.lens]}, ${fmtDist(q.dist)} | ${ANGLES[q.angle]} | ${MOVES[q.move]} | ${String(q.dur).replace('.',',')} с${q.inn.length?' | ещё в сцене: '+q.inn.map(i=>script.cast[i]).join(', '):''}${q.crowd?' | массовка: '+(q.crowd>1?'много':'немного'):''}`;
   let x=`${script.title}\n${V?'Вертикально 9:16':'Горизонтально 16:9'}\n`,si=-1;sh.forEach((q,i)=>{if(q.si!=si){si=q.si;x+=`\nШаг ${si+1}. ${STEPS[si].t}\n`}x+=line(q,i)+'\n'});
   x+='\nПОРЯДОК СЪЁМКИ: место, потом линза\n';const g={};sh.forEach((q,i)=>(g[q.loc+'|'+q.lens]??=[]).push(line(q,i)));
   for(const l of new Set(sh.map(q=>q.loc)))for(const f of LENSES)if(g[l+'|'+f])x+=`\n${locName(script,l)}, линза ${LENS[f]}\n${g[l+'|'+f].join('\n')}\n`;return x}
-const api={STEPS,SIZES,GRADES,KINDS,ANGLES,AEL,MOVES,LENS,LENSES,LOCS,PROPS,split,classify,reconcile,plan,planText,distFor,sizeFor,sensor,dims,fmtDist,stepTarget,okJoin,locName,like,INDOOR};
+const api={MODES,STEPS,SIZES,GRADES,KINDS,ANGLES,AEL,MOVES,LENS,LENSES,LOCS,PROPS,split,classify,reconcile,plan,planText,distFor,sizeFor,sensor,dims,fmtDist,stepTarget,okJoin,locName,like,INDOOR};
 if(typeof module!=='undefined')module.exports=api;else root.E=api})(typeof window!=='undefined'?window:globalThis);
