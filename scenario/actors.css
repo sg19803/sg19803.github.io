@@ -1,0 +1,12 @@
+.acs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-top:14px}
+.ac{display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;white-space:normal;min-height:44px;padding:6px;border:1px solid var(--ln);border-radius:12px;background:var(--bg);box-shadow:none}
+.ac:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.ac:disabled{opacity:.45;cursor:default}
+.ac .acp{position:relative;width:100%;aspect-ratio:3/4;border-radius:8px;background:var(--f);overflow:hidden}
+.ac .acp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ac .acp img:not([src]){display:none}
+.ac .an{font-weight:600;font-size:15px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.ac .s{line-height:1.3}
+.ac.new{justify-content:center;align-items:center;text-align:center;border-style:dashed;min-height:120px}
+.ac[hidden]{display:none}
+.acc button{white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left}
