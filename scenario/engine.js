@@ -22,6 +22,11 @@ const MOVES=['Стоит','Панорама','Тилт','Проходка','Зу
 const LENS={13:'0,5×',24:'1×',48:'2×',77:'3×'},LENSES=[13,24,48,77];
 // режимы камеры iPhone 14 Pro Max. Киноэффект: только 1× и 3×, до 4K 30 к/с. Экшн: до 2,8K, обрезает края, нужен яркий свет. Замедленно: 1080p, 120 или 240 к/с
 const MODES={video:{t:'Видео',r:'4K',f:24},cine:{t:'Киноэффект',r:'4K',f:24},act:{t:'Видео, «Экшн»',r:'2,8K',f:24},slow:{t:'Замедленно',r:'HD',f:120}};
+// что телефон умеет в каждом режиме: качество -> кадры в секунду
+const FORMATS={video:{'4K':[24,25,30,60],HD:[25,30,60]},cine:{'4K':[24,25,30],HD:[25,30]},act:{'2,8K':[24,25,30,60],HD:[25,30,60]},slow:{HD:[120,240]}};
+const cleanVid=v=>v&&['4K','HD'].includes(v.r)&&[24,25,30,60,120,240].includes(+v.f)?{r:v.r,f:+v.f}:null;
+// ближайшее к желаемому из того, что есть в режиме
+function fitVid(m,v){const F=FORMATS[m],r=F[v.r]?v.r:F['2,8K']&&v.r=='4K'?'2,8K':Object.keys(F)[0],f=F[r].includes(v.f)?v.f:m=='slow'?120:F[r].reduce((a,b)=>Math.abs(b-v.f)<Math.abs(a-v.f)?b:a);return{r,f}}
 const LOCS={room:'Комната',cafe:'Кафе, ресторан',studio:'Студия',street:'Улица',road:'Дорога',beach:'Пляж',park:'Парк, лес',stage:'Сцена'};
 const PROPS={phone:'телефон',letter:'письмо',guitar:'гитара',keys:'ключи',cup:'чашка',watch:'часы',door:'дверь',eyes:'глаза',hands:'руки'};
 const rx=s=>new RegExp('(?<![а-яa-z])(?:'+s+')[а-яa-z]*','g');
@@ -126,11 +131,11 @@ function plan(script){const V=script.fmt==='v'?1:0,cast=(script.cast&&script.cas
     const same=p&&p.who===q.who&&p.loc===q.loc;let c=null;if(az==null)c=20;else{side=-side;const want=q.kind=='emo'||q.kind=='dlg'?22*side:40*side;let bm=1e9;for(const x of[-70,-55,-38,-22,-5,12,28,45,60,75]){if(same&&Math.abs(x-az)<30)continue;const d=Math.abs(x-want);if(d<bm){bm=d;c=x}}}
     if(q.o.az!=null)c=q.o.az;q.daz=p&&az!=null?Math.round(c-az):0;q.az=c;az=c;
     q.el=q.o.el!=null?q.o.el:AEL[q.angle];
-    q.dur=q.o.dur||dur(q);q.t0=t0;t0+=q.dur;q.other=other(i);camMode(q);join(q,p);why(q,p,i,n)});
+    q.dur=q.o.dur||dur(q);q.t0=t0;t0+=q.dur;q.other=other(i);camMode(q,script);join(q,p);why(q,p,i,n)});
   return out;
   function o(q,f,v){return q.o[f]!=null?q.o[f]:v}}
 // какой режим включить в «Камере» и почему
-function camMode(q){const dark=q.time=='night',close=q.lens==77&&q.dist<.7,out=!INDOOR[q.like];let m='video',y='Обычное видео: всё резкое, зритель видит и героя, и место.';
+function camMode(q,script){const dark=q.time=='night',close=q.lens==77&&q.dist<.7,out=!INDOOR[q.like];let m='video',y='Обычное видео: всё резкое, зритель видит и героя, и место.';
   if(has(SLOW,q.s)){m='slow';y='Слово «'+has(SLOW,q.s)+'»: 120 кадров в секунду, на монтаже будет плавное замедление.'}
   else if(q.move==6&&out&&!dark){m='act';y='Бежишь рядом с героем: «Экшн» убирает тряску. Он обрезает края, отойди чуть дальше.'}
   else if(q.move==6)y='Бежишь рядом с героем, но «Экшну» нужен яркий свет, а здесь темно. Снимай обычное видео и держи телефон двумя руками.';
@@ -142,7 +147,9 @@ function camMode(q){const dark=q.time=='night',close=q.lens==77&&q.dist<.7,out=!
     else{m='cine';y='Важен человек, а не фон: киноэффект размоет всё за ним.'}}
   const u=MODES[q.o.mode]?q.o.mode:null;let bad='';
   if(u){if(u!=m)y='Режим ты выбрал сам.';m=u;if(u=='cine'&&(q.lens==48||q.lens==13))bad='На '+LENS[q.lens]+' киноэффекта нет. Переключи на 1× или 3×.';else if(u=='cine'&&dark)bad='В темноте киноэффект ошибается, добавь света.';else if(u=='act'&&(dark||!out))bad='«Экшну» нужен яркий свет.'}
-  q.cam={m,...MODES[m],why:y,bad}}
+  const all=cleanVid(script.vid)||{r:'4K',f:24},own=cleanVid(q.o.vid),w=own||all,v=fitVid(m,w);
+  if(m!='slow'){if(v.f!=w.f)y+=' Ты просил '+w.f+' к/с, но '+(m=='cine'&&w.f>30?'в киноэффекте максимум 30':'с качеством '+v.r+' есть '+FORMATS[m][v.r].join(', '))+'.';const g=fitVid(m,all);if(own&&(g.r!=v.r||g.f!=v.f))y+=' Для этого кадра отдельно, у всего видео '+all.r+', '+all.f+' к/с.'}
+  q.cam={m,t:MODES[m].t,...v,why:y,bad,own:!!own}}
 const INDOOR={room:1,studio:1,stage:1,cafe:1};
 function like(s,k){const p=(s.places||[]).find(p=>'p:'+p.id==k);return p?p.like:k}
 function locName(s,k){const p=(s.places||[]).find(p=>'p:'+p.id==k);return p?p.name:LOCS[k]||k}
@@ -167,5 +174,5 @@ function planText(script,sh){const V=script.fmt=='v',line=(q,i)=>`${i+1}. ${q.t}
   let x=`${script.title}\n${V?'Вертикально 9:16':'Горизонтально 16:9'}\n`,si=-1;sh.forEach((q,i)=>{if(q.si!=si){si=q.si;x+=`\nШаг ${si+1}. ${STEPS[si].t}\n`}x+=line(q,i)+'\n'});
   x+='\nПОРЯДОК СЪЁМКИ: место, потом линза\n';const g={};sh.forEach((q,i)=>(g[q.loc+'|'+q.lens]??=[]).push(line(q,i)));
   for(const l of new Set(sh.map(q=>q.loc)))for(const f of LENSES)if(g[l+'|'+f])x+=`\n${locName(script,l)}, линза ${LENS[f]}\n${g[l+'|'+f].join('\n')}\n`;return x}
-const api={MODES,STEPS,SIZES,GRADES,KINDS,ANGLES,AEL,MOVES,LENS,LENSES,LOCS,PROPS,split,classify,reconcile,plan,planText,distFor,sizeFor,sensor,dims,fmtDist,stepTarget,okJoin,locName,like,INDOOR};
+const api={MODES,FORMATS,cleanVid,STEPS,SIZES,GRADES,KINDS,ANGLES,AEL,MOVES,LENS,LENSES,LOCS,PROPS,split,classify,reconcile,plan,planText,distFor,sizeFor,sensor,dims,fmtDist,stepTarget,okJoin,locName,like,INDOOR};
 if(typeof module!=='undefined')module.exports=api;else root.E=api})(typeof window!=='undefined'?window:globalThis);
