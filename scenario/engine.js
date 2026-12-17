@@ -20,7 +20,7 @@ const ANGLES=['Прямой','Верхний','Нижний','Птичий по�
 const AEL=[0,34,-20,64,-8,0,0,0];
 const MOVES=['Стоит','Панорама','Тилт','Проходка','Зум','Кран','Стедикам','Дрон'];
 const LENS={13:'0,5×',24:'1×',48:'2×',77:'3×'},LENSES=[13,24,48,77];
-const LOCS={room:'Комната',studio:'Студия',street:'Улица',road:'Дорога',beach:'Пляж',park:'Парк, лес',stage:'Сцена'};
+const LOCS={room:'Комната',cafe:'Кафе, ресторан',studio:'Студия',street:'Улица',road:'Дорога',beach:'Пляж',park:'Парк, лес',stage:'Сцена'};
 const PROPS={phone:'телефон',letter:'письмо',guitar:'гитара',keys:'ключи',cup:'чашка',watch:'часы',door:'дверь',eyes:'глаза',hands:'руки'};
 const rx=s=>new RegExp('(?<![а-яa-z])(?:'+s+')[а-яa-z]*','g');
 const W={
@@ -34,7 +34,8 @@ const RUN=rx('беж|бега|вбега|выбега|убега|гон[ия]|м
  FEAR=rx('страх|страш|боит|тревог|тревож|опасн|стран|чуж|паник|кошмар|безум|голов(?:а|ой)? круж'),POWER=rx('побед|побежд|сил[аеу]|сильн|власт|угрож|враг|главн|уверен|триумф'),WEAK=rx('одинок|один(?![а-я])|одна(?![а-я])|слаб|мал(?:ень|ый)|упал|пада|провал|потеря|сломл|дно|отчая'),
  SAD=rx('груст|печал|плач|слез|провал|потеря|устал|одинок|стыд|отчая'),JOY=rx('улыб|смеет|радост|рад(?![иу])|счаст|побед|обнима'),LOOK=rx('смотр|гляд|видит|увидел|взгляд|чита|экран|телефон|письм|записк|сообщен'),
  SIT=rx('сад[ия]тся|сел(?![ао])|села|сид'),FLOOR=rx('лежит|ложит|упал|пада|на полу|на земл'),STAND=rx('вста|подним|беж|ид[еу]|шел|шла|вход|вош|выход|выш|уход|уш[ел]|танц|прыг'),NIGHT=rx('ноч|темн|полноч'),DUSK=rx('вечер|закат|сумер|рассвет'),DAY=rx('утр|день|днем|солнц'),PLAY=rx('игра|репетир|соло|рифф|аккорд');
-const LOCRX=[['studio',rx('студи|гараж|мастерск|репетиц')],['stage',rx('сцен[аыуе]|концерт|клуб|зал(?:е|а|у)?(?![а-я])|зрител')],['beach',rx('пляж|мор[еяюс]|берег|волн|песок|песк|набереж')],['park',rx('парк|лес(?:у|а)?(?![а-я])|дерев|гор[аыу](?![а-я])')],['road',rx('дорог|трасс|шоссе|машин|авто(?:б|м)')],['street',rx('улиц|город|двор|площад|переул|мост')],['room',rx('комнат|квартир|дом(?:а|е|у|ом)?(?![а-я])|кухн|спальн|кабинет|офис|коридор')]];
+const CROWD=rx('толп|прохож|люди(?![а-я])|людей|людьми|посетител|гост(?:и|ей|ями)|публик|очеред|зрител'),EMPTY=rx('пуст(?![ия]т)|безлюд|никого|ни души');
+const LOCRX=[['cafe',rx('кафе|ресторан|бар(?:а|е|у|ом)?(?![а-я])|столовой|таверн|пиццери|кофейн')],['studio',rx('студи|гараж|мастерск|репетиц')],['stage',rx('сцен[аыуе]|концерт|клуб|зал(?:е|а|у)?(?![а-я])|зрител')],['beach',rx('пляж|мор[еяюс]|берег|волн|песок|песк|набереж')],['park',rx('парк|лес(?:у|а)?(?![а-я])|дерев|гор[аыу](?![а-я])')],['road',rx('дорог|трасс|шоссе|машин|авто(?:б|м)')],['street',rx('улиц|город|двор|площад|переул|мост')],['room',rx('комнат|квартир|дом(?:а|е|у|ом)?(?![а-я])|кухн|спальн|кабинет|офис|коридор')]];
 const PROPRX=[['guitar',rx('гитар|струн|гриф|медиатор')],['phone',rx('телефон|экран|смартфон|сообщен')],['letter',rx('письм|записк|бумаг|конверт|фото|афиш|деньг|купюр')],['keys',rx('ключ')],['cup',rx('чаш|кофе|стакан|бокал|бутыл')],['watch',rx('час(?:ы|ах|ам|ов)(?![а-я])|стрелк')],['door',rx('двер|замок')],['eyes',rx('глаза?(?![а-я])|слез')],['hands',rx('рук(?:а|и|у|ой|ах|ами)?(?![а-я])|пальц|палец|ладон|кулак')]];
 const norm=s=>s.toLowerCase().replace(/ё/g,'е');
 const has=(r,s)=>{r.lastIndex=0;const m=r.exec(s);return m?m[0]:null};
@@ -66,20 +67,21 @@ function reconcile(old,text){const n=split(text),o=old||[];let a=0;while(a<n.len
   return n.map((t,i)=>{let p=null;if(i<a)p=o[i];else if(i>=n.length-z)p=o[o.length-(n.length-i)];else if(i<o.length-z)p=o[i];return{t,o:p&&p.o?p.o:{}}})}
 
 function plan(script){const V=script.fmt==='v'?1:0,cast=(script.cast&&script.cast.length?script.cast:['Герой']),out=[];
+  const looks=script.look||[],places=script.places||[],pst=places.map(p=>({k:'p:'+p.id,w:norm(p.name).split(/[^а-яa-z0-9]+/).filter(x=>x.length>2).map(x=>x.length>4?x.slice(0,-1):x)})).filter(p=>p.w.length),swap={};places.forEach(p=>{if(p.for)swap[p.for]='p:'+p.id});const alive=k=>LOCS[k]||places.some(p=>'p:'+p.id==k);let inn=new Set,ploc=null;const cr={};let t0=0;
   const names=cast.map(n=>{const s=norm(n).replace(/[^а-яa-z]/g,'');return s.length>3?s.slice(0,-1):s});
-  const fem=names.map((n,i)=>/[ая]$/.test(norm(cast[i])));let gtr=false,loc=script.loc||'room',time='day',pose='stand',who=0;
+  const fem=names.map((n,i)=>looks[i]&&looks[i].fem!=null?!!looks[i].fem:/[ая]$/.test(norm(cast[i])));let gtr=false,loc=script.loc||'room',time='day',pose='stand',who=0;
   (script.steps||[]).forEach((st,si)=>{(st.shots||[]).forEach((sh,ki)=>{const s=norm(sh.t),o=sh.o||{},auto=classify(sh.t),kind=o.kind||auto.kind;
-    if(kind!='dlg'){let at=1e9;const z=s.replace(/[«"“][^»"”]*[»"”]/g,'');for(const[k,r]of LOCRX){r.lastIndex=0;const m=r.exec(z);if(m&&m.index<at){at=m.index;loc=k}}}if(o.loc)loc=o.loc;
+    if(kind!='dlg'){let at=1e9;const z=s.replace(/[«"“][^»"”]*[»"”]/g,'');for(const[k,r]of LOCRX){r.lastIndex=0;const m=r.exec(z);if(m&&m.index<at){at=m.index;loc=k}}for(const p of pst)if(p.w.every(w=>new RegExp('(?<![а-яa-z0-9])'+w).test(z)))loc=p.k}if(o.loc&&alive(o.loc))loc=o.loc;if(!alive(loc))loc='room';if(swap[loc]&&!(o.loc==loc))loc=swap[loc];
     if(has(NIGHT,s))time='night';else if(has(DUSK,s))time='dusk';else if(has(DAY,s))time='day';
-    const men=[];names.forEach((n,i)=>{if(n&&new RegExp('(?<![а-яa-z])'+n).test(s))men.push(i)});
+    const men=[];names.forEach((n,i)=>{if(n&&new RegExp('(?<![а-яa-z])'+n).test(s))men.push(i)});if(!men.length&&/(?<![а-я])геро(?:й|я|ю|ем|е|ин)/.test(s))men.push(0);
     const prev=out[out.length-1],pick=f=>{for(let i=out.length-1;i>=0;i--)if(fem[out[i].who]===f)return out[i].who;const z=fem.indexOf(f);return z<0?who:z};
     if(men.length)who=men[0];else if(kind=='place')who=0;else if(/(?<![а-я])(он|его|ему|ним)(?![а-я])/.test(s))who=pick(false);else if(/(?<![а-я])(она|ее|ей|ней)(?![а-я])/.test(s))who=pick(true);
     else if(kind=='dlg'&&prev&&prev.kind=='dlg'&&cast.length>1){const a=out.slice().reverse().find(x=>x.who!==prev.who);who=a?a.who:(prev.who+1)%cast.length}
-    if(o.who!=null&&cast[o.who]!=null)who=o.who;
+    if(o.who!=null&&cast[o.who]!=null)who=o.who;if(loc!==ploc){inn=new Set;ploc=loc}if(o.with)inn=new Set(o.with.filter(i=>cast[i]!=null));else men.forEach(i=>inn.add(i));inn.add(who);if(has(EMPTY,s))cr[loc]=0;else if(has(CROWD,s))cr[loc]=2;if(o.crowd!=null)cr[loc]=o.crowd;const here=[...inn].filter(i=>i!==who);if(kind=='act'&&has(LEAVE,s))inn.delete(who);
     if(has(FLOOR,s))pose='floor';else if(has(SIT,s))pose='sit';else if(has(STAND,s))pose='stand';
     const big=kind=='act'&&!!has(W.big,s),run=!!has(RUN,s),leave=!!has(LEAVE,s);let prop=null;for(const[k,r]of PROPRX)if(has(r,s)){prop=k;break}
     if(prop=='guitar')gtr=true;if(gtr&&has(PLAY,s)&&(!prop||prop=='hands'))prop='guitar';if(gtr&&prop=='hands'&&/струн|гитар/.test(s))prop='guitar';const play=prop=='guitar'&&!!has(PLAY,s);
-    out.push({si,ki,ref:sh,t:sh.t,s,o,kind,word:o.kind?null:auto.word,big,run,leave,prop,play,loc,time,pose,who,men,
+    out.push({si,ki,ref:sh,t:sh.t,s,o,kind,word:o.kind?null:auto.word,big,run,leave,prop,play,loc,time,pose,who,men,inn:here,crowd:cr[loc]||0,like:like(script,loc),
       mood:has(SAD,s)?'sad':has(JOY,s)?'joy':has(FEAR,s)?'fear':null,first:ki==0,last:ki==st.shots.length-1})})});
   const n=out.length;if(!n)return out;
   // крупность: динамическое программирование по всей цепочке
@@ -100,7 +102,7 @@ function plan(script){const V=script.fmt==='v'?1:0,cast=(script.cast&&script.cas
     let a=0,ay='Мы с героем на равных, ничего не подчёркиваем.';
     if(q.kind=='dlg'&&two){a=6;ay='Разговор: видим одного через плечо другого, чувствуется связь между ними.'}
     else if(q.kind=='det'){if(has(LOOK,q.s)||q.prop=='phone'||q.prop=='letter'){a=7;ay='Зритель видит предмет глазами героя.'}else{a=q.prop=='eyes'?0:1;ay=q.prop=='eyes'?'Глаза снимаем на их уровне.':'На предмет удобно смотреть сверху.'}}
-    else if(q.kind=='place'){if(q.si==4&&q.first&&!['room','studio','stage'].includes(q.loc)){a=3;ay='Начало нового мира: с высоты видно, насколько он больше героя.'}else ay='Место показываем спокойно, на уровне глаз.'}
+    else if(q.kind=='place'){if(q.si==4&&q.first&&!INDOOR[q.like]){a=3;ay='Начало нового мира: с высоты видно, насколько он больше героя.'}else ay='Место показываем спокойно, на уровне глаз.'}
     else if(q.si==7){a=1;ay='Дно истории: камера сверху делает героя меньше и уязвимее.'}
     else if(q.si==9){a=2;ay='Кульминация: камера снизу даёт герою силу.'}
     else if(has(FEAR,q.s)){a=5;ay='Слово «'+has(FEAR,q.s)+'»: наклон камеры даёт тревогу, потерю опоры.'}
@@ -121,9 +123,12 @@ function plan(script){const V=script.fmt==='v'?1:0,cast=(script.cast&&script.cas
     const same=p&&p.who===q.who&&p.loc===q.loc;let c=null;if(az==null)c=20;else{side=-side;const want=q.kind=='emo'||q.kind=='dlg'?22*side:40*side;let bm=1e9;for(const x of[-70,-55,-38,-22,-5,12,28,45,60,75]){if(same&&Math.abs(x-az)<30)continue;const d=Math.abs(x-want);if(d<bm){bm=d;c=x}}}
     if(q.o.az!=null)c=q.o.az;q.daz=p&&az!=null?Math.round(c-az):0;q.az=c;az=c;
     q.el=q.o.el!=null?q.o.el:AEL[q.angle];
-    q.dur=q.o.dur||dur(q);q.other=other(i);join(q,p);why(q,p,i,n)});
+    q.dur=q.o.dur||dur(q);q.t0=t0;t0+=q.dur;q.other=other(i);join(q,p);why(q,p,i,n)});
   return out;
   function o(q,f,v){return q.o[f]!=null?q.o[f]:v}}
+const INDOOR={room:1,studio:1,stage:1,cafe:1};
+function like(s,k){const p=(s.places||[]).find(p=>'p:'+p.id==k);return p?p.like:k}
+function locName(s,k){const p=(s.places||[]).find(p=>'p:'+p.id==k);return p?p.name:LOCS[k]||k}
 function dur(q){const w=q.t.split(/\s+/).length;const d=q.kind=='dlg'?Math.max(1.5,w/2.6+.4):[4,3.5,3,2.8,2.5,2.2,2,1.8,1.6][q.size]+Math.min(1.5,w*.07);return Math.round(d*2)/2}
 function join(q,p){if(!p){q.join={ok:1,t:'Первый кадр.'};return}const a=SIZES[p.size].g,b=SIZES[q.size].g,d=Math.abs(a-b),A=GRADES[a],Bn=GRADES[b];
   const turn=q.other?'':Math.abs(q.daz)>=30?' Камера сдвинута на '+Math.abs(q.daz)+'°.':' Сдвинь камеру: сейчас '+Math.abs(q.daz)+'°, нужно от 30°.';
@@ -141,9 +146,9 @@ function why(q,p,i,n){const K={place:'зритель должен понять, 
   else if(i==n-1&&q.si==10)s+=' Финал отходит и рифмуется с началом.';
   if(q.o.size==null&&q.size!==q.want)s+=' Сам по себе сюда просится «'+SIZES[q.want].t.toLowerCase()+'», но тогда соседние кадры плохо склеились бы.';
   q.why=[['Где мы',STEPS[q.si].t+'. '+STEPS[q.si].w],['Почему такая крупность',s],['Почему после прошлого кадра',q.join.t],['Почему такой ракурс',q.ay],['Камера',q.my],['Как снять',LENS[q.lens]+' ('+q.lens+' мм), встань в '+fmtDist(q.dist)+' от героя.'+(q.lens==77&&q.dist<.7?' Так близко 3× может не сфокусироваться, проверь.':'')]]}
-function planText(script,sh){const V=script.fmt=='v',line=(q,i)=>`${i+1}. ${q.t} | ${SIZES[q.size].t} | ${LENS[q.lens]}, ${fmtDist(q.dist)} | ${ANGLES[q.angle]} | ${MOVES[q.move]} | ${String(q.dur).replace('.',',')} с`;
+function planText(script,sh){const V=script.fmt=='v',line=(q,i)=>`${i+1}. ${q.t} | ${SIZES[q.size].t} | ${LENS[q.lens]}, ${fmtDist(q.dist)} | ${ANGLES[q.angle]} | ${MOVES[q.move]} | ${String(q.dur).replace('.',',')} с${q.inn.length?' | ещё в сцене: '+q.inn.map(i=>script.cast[i]).join(', '):''}${q.crowd?' | массовка: '+(q.crowd>1?'много':'немного'):''}`;
   let x=`${script.title}\n${V?'Вертикально 9:16':'Горизонтально 16:9'}\n`,si=-1;sh.forEach((q,i)=>{if(q.si!=si){si=q.si;x+=`\nШаг ${si+1}. ${STEPS[si].t}\n`}x+=line(q,i)+'\n'});
   x+='\nПОРЯДОК СЪЁМКИ: место, потом линза\n';const g={};sh.forEach((q,i)=>(g[q.loc+'|'+q.lens]??=[]).push(line(q,i)));
-  for(const l of Object.keys(LOCS))for(const f of LENSES)if(g[l+'|'+f])x+=`\n${LOCS[l]}, линза ${LENS[f]}\n${g[l+'|'+f].join('\n')}\n`;return x}
-const api={STEPS,SIZES,GRADES,KINDS,ANGLES,AEL,MOVES,LENS,LENSES,LOCS,PROPS,split,classify,reconcile,plan,planText,distFor,sizeFor,sensor,dims,fmtDist,stepTarget,okJoin};
+  for(const l of new Set(sh.map(q=>q.loc)))for(const f of LENSES)if(g[l+'|'+f])x+=`\n${locName(script,l)}, линза ${LENS[f]}\n${g[l+'|'+f].join('\n')}\n`;return x}
+const api={STEPS,SIZES,GRADES,KINDS,ANGLES,AEL,MOVES,LENS,LENSES,LOCS,PROPS,split,classify,reconcile,plan,planText,distFor,sizeFor,sensor,dims,fmtDist,stepTarget,okJoin,locName,like,INDOOR};
 if(typeof module!=='undefined')module.exports=api;else root.E=api})(typeof window!=='undefined'?window:globalThis);
